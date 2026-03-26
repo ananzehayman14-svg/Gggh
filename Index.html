@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACh Receptor Binding — Cholinergic Pharmacology</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #030812;
+    --panel: rgba(8, 18, 40, 0.85);
+    --border: rgba(80, 160, 255, 0.15);
+    --ach: #00e5ff;
+    --muscarinic: #a855f7;
+    --nicotinic: #f97316;
+    --text: #c8d8f0;
+    --dim: #4a6080;
+    --glow-ach: 0 0 20px rgba(0, 229, 255, 0.4);
+    --glow-m: 0 0 20px rgba(168, 85, 247, 0.4);
+    --glow-n: 0 0 20px rgba(249, 115, 22, 0.4);
+  }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg);
+    font-family: 'Space Mono', monospace;
+    color: var(--text);
+  }
+
+  #canvas-container {
+    position: fixed; inset: 0;
+  }
+
+  canvas { display: block; width: 100% !important; height: 100% !important; }
+
+  /* ── HUD ── */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 280px 1fr 280px;
+    gap: 0;
+    padding: 24px;
+  }
+
+  /* Title bar */
+  #title-bar {
+    grid-column: 1 / -1;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 16px;
+    pointer-events: none;
+  }
+
+  .title-block h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(18px, 2.5vw, 28px);
+    letter-spacing: -0.02em;
+    color: #fff;
+    line-height: 1.1;
+  }
+
+  .title-block h1 span { color: var(--ach); }
+
+  .title-block p {
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 4px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 2px;
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Side panels */
+  .side-panel {
+    pointer-events: auto;
+    align-self: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    border-radius: 4px;
+    padding: 20px;
+    max-width: 260px;
+  }
+
+  .side-panel.left { justify-self: start; }
+  .side-panel.right { justify-self: end; }
+
+  .panel-tag {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .panel-tag::before {
+    content: '';
+    display: inline-block;
+    width: 20px; height: 2px;
+    border-radius: 1px;
+  }
+
+  .muscarinic .panel-tag { color: var(--muscarinic); }
+  .muscarinic .panel-tag::before { background: var(--muscarinic); }
+  .nicotinic .panel-tag { color: var(--nicotinic); }
+  .nicotinic .panel-tag::before { background: var(--nicotinic); }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .panel-subtitle {
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .data-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 10px;
+  }
+
+  .data-label { color: var(--dim); }
+  .data-value { color: var(--text); font-weight: 700; }
+  .data-value.highlight-m { color: var(--muscarinic); }
+  .data-value.highlight-n { color: var(--nicotinic); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 12px 0;
+  }
+
+  .binding-status {
+    font-size: 10px;
+    color: var(--dim);
+    line-height: 1.6;
+    margin-top: 10px;
+  }
+
+  /* Bottom controls */
+  #controls {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    pointer-events: auto;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+  }
+
+  .ctrl-btn:hover {
+    border-color: rgba(80, 160, 255, 0.4);
+    color: #fff;
+    background: rgba(8, 18, 40, 0.95);
+  }
+
+  .ctrl-btn.active-m {
+    border-color: var(--muscarinic);
+    color: var(--muscarinic);
+    box-shadow: var(--glow-m);
+  }
+
+  .ctrl-btn.active-n {
+    border-color: var(--nicotinic);
+    color: var(--nicotinic);
+    box-shadow: var(--glow-n);
+  }
+
+  .ctrl-btn.active-ach {
+    border-color: var(--ach);
+    color: var(--ach);
+    box-shadow: var(--glow-ach);
+  }
+
+  /* Binding animation indicator */
+  #binding-indicator {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  #binding-indicator.visible { opacity: 1; }
+
+  .binding-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 6px 16px;
+    border-radius: 2px;
+    backdrop-filter: blur(8px);
+  }
+
+  .binding-label.muscarinic {
+    color: var(--muscarinic);
+    border: 1px solid var(--muscarinic);
+    background: rgba(168, 85, 247, 0.1);
+    text-shadow: var(--glow-m);
+  }
+
+  .binding-label.nicotinic {
+    color: var(--nicotinic);
+    border: 1px solid var(--nicotinic);
+    background: rgba(249, 115, 22, 0.1);
+    text-shadow: var(--glow-n);
+  }
+
+  /* Legend dots */
+  .legend { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  #loading-overlay {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 100;
+    transition: opacity 0.8s;
+  }
+
+  #loading-overlay.fade { opacity: 0; pointer-events: none; }
+
+  .load-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 24px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .load-title span { color: var(--ach); }
+
+  .load-bar-wrap {
+    width: 240px; height: 2px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 1px;
+    margin-top: 24px;
+    overflow: hidden;
+  }
+
+  .load-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--ach), var(--muscarinic));
+    border-radius: 1px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  .load-sub {
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-top: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <p style="font-size:9px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase;margin-bottom:16px">Cholinergic Pharmacology Visualizer</p>
+  <div class="load-title"><span>ACh</span> Receptor Binding</div>
+  <div class="load-bar-wrap"><div class="load-bar" id="load-bar"></div></div>
+  <p class="load-sub" id="load-sub">Initializing renderer…</p>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="hud">
+  <!-- Title -->
+  <div id="title-bar">
+    <div class="title-block">
+      <h1><span>ACh</span> Receptor Binding</h1>
+      <p>Cholinergic Synapse · Pharmacology Visualization</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div class="badge">Three.js · GLB Models</div>
+      <div style="display:flex;gap:10px;margin-top:4px">
+        <div class="legend"><div class="dot" style="background:var(--ach)"></div><span style="color:var(--dim);font-size:9px">ACh</span></div>
+        <div class="legend"><div class="dot" style="background:var(--muscarinic)"></div><span style="color:var(--dim);font-size:9px">Muscarinic</span></div>
+        <div class="legend"><div class="dot" style="background:var(--nicotinic)"></div><span style="color:var(--dim);font-size:9px">Nicotinic</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Muscarinic Panel -->
+  <div class="side-panel left muscarinic">
+    <div class="panel-tag">Receptor Type 1</div>
+    <div class="panel-title">Muscarinic</div>
+    <div class="panel-subtitle">GPCR · M1–M5 Subtypes</div>
+    <div class="data-row"><span class="data-label">Class</span><span class="data-value highlight-m">Metabotropic</span></div>
+    <div class="data-row"><span class="data-label">Coupling</span><span class="data-value">Gq / Gi / Gs</span></div>
+    <div class="data-row"><span class="data-label">Location</span><span class="data-value">Cardiac, Smooth Muscle</span></div>
+    <div class="data-row"><span class="data-label">Response</span><span class="data-value">Slow (seconds)</span></div>
+    <div class="divider"></div>
+    <div class="data-row"><span class="data-label">Agonist</span><span class="data-value">Muscarine</span></div>
+    <div class="data-row"><span class="data-label">Antagonist</span><span class="data-value">Atropine</span></div>
+    <div class="binding-status">ACh binds the orthosteric site → conformational change → G-protein cascade → IP₃/DAG or cAMP signalling.</div>
+  </div>
+
+  <!-- Center (scene) -->
+  <div></div>
+
+  <!-- Nicotinic Panel -->
+  <div class="side-panel right nicotinic">
+    <div class="panel-tag">Receptor Type 2</div>
+    <div class="panel-title">Nicotinic</div>
+    <div class="panel-subtitle">Ligand-Gated Ion Channel</div>
+    <div class="data-row"><span class="data-label">Class</span><span class="data-value highlight-n">Ionotropic</span></div>
+    <div class="data-row"><span class="data-label">Ion</span><span class="data-value">Na⁺ / K⁺ / Ca²⁺</span></div>
+    <div class="data-row"><span class="data-label">Location</span><span class="data-value">NMJ, Autonomic Ganglia</span></div>
+    <div class="data-row"><span class="data-label">Response</span><span class="data-value">Fast (ms)</span></div>
+    <div class="divider"></div>
+    <div class="data-row"><span class="data-label">Agonist</span><span class="data-value">Nicotine</span></div>
+    <div class="data-row"><span class="data-label">Antagonist</span><span class="data-value">Tubocurarine</span></div>
+    <div class="binding-status">ACh binds α-subunits → channel opens → depolarisation → action potential / muscle contraction.</div>
+  </div>
+
+  <!-- Controls -->
+  <div id="controls">
+    <button class="ctrl-btn" id="btn-reset">Reset View</button>
+    <button class="ctrl-btn" id="btn-ach">Animate ACh</button>
+    <button class="ctrl-btn" id="btn-muscarinic">Focus Muscarinic</button>
+    <button class="ctrl-btn" id="btn-nicotinic">Focus Nicotinic</button>
+    <button class="ctrl-btn" id="btn-auto">Auto Rotate</button>
+  </div>
+</div>
+
+<div id="binding-indicator">
+  <div class="binding-label" id="binding-label-text"></div>
+</div>
+
+<!-- Three.js + GLTFLoader from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ── Minimal GLTFLoader inlined (r128 compatible) ──────────────────────────────
+// We'll use a fetch + parse approach via DRACOLoader-free GLTFLoader
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js';
+
+// ── Setup ────────────────────────────────────────────────────────────────────
+const container = document.getElementById('canvas-container');
+const W = () => container.clientWidth;
+const H = () => container.clientHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W(), H());
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030812);
+scene.fog = new THREE.FogExp2(0x030812, 0.018);
+
+const camera = new THREE.PerspectiveCamera(45, W() / H(), 0.1, 200);
+camera.position.set(0, 4, 18);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 4;
+controls.maxDistance = 40;
+controls.target.set(0, 0, 0);
+
+// ── Lighting ──────────────────────────────────────────────────────────────────
+const ambient = new THREE.AmbientLight(0x0a1628, 3);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(10, 20, 10);
+sun.castShadow = true;
+scene.add(sun);
+
+// ACh glow light (cyan)
+const achLight = new THREE.PointLight(0x00e5ff, 0, 8);
+scene.add(achLight);
+
+// Muscarinic accent (purple)
+const mLight = new THREE.PointLight(0xa855f7, 2, 12);
+mLight.position.set(-7, 2, 0);
+scene.add(mLight);
+
+// Nicotinic accent (orange)
+const nLight = new THREE.PointLight(0xf97316, 2, 12);
+nLight.position.set(7, 2, 0);
+scene.add(nLight);
+
+// Rim light
+const rim = new THREE.DirectionalLight(0x0050ff, 1.2);
+rim.position.set(-10, 5, -10);
+scene.add(rim);
+
+// ── Starfield background ──────────────────────────────────────────────────────
+{
+  const geo = new THREE.BufferGeometry();
+  const count = 2000;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 180;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0x334466, size: 0.15, sizeAttenuation: true });
+  scene.add(new THREE.Points(geo, mat));
+}
+
+// ── Grid ──────────────────────────────────────────────────────────────────────
+const grid = new THREE.GridHelper(40, 40, 0x0a1e3a, 0x0a1e3a);
+grid.position.y = -4.5;
+scene.add(grid);
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function setProgress(pct, txt) {
+  document.getElementById('load-bar').style.width = pct + '%';
+  document.getElementById('load-sub').textContent = txt;
+}
+
+function hideLoader() {
+  const ol = document.getElementById('loading-overlay');
+  ol.classList.add('fade');
+  setTimeout(() => ol.remove(), 900);
+}
+
+// ── Model containers ─────────────────────────────────────────────────────────
+const groups = { ach: null, muscarinic: null, nicotinic: null };
+
+// ── Material helpers ──────────────────────────────────────────────────────────
+function tintModel(obj, color, emissiveStrength = 0.08) {
+  obj.traverse(child => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(m => {
+          if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) {
+            m.emissive = new THREE.Color(color);
+            m.emissiveIntensity = emissiveStrength;
+            m.roughness = Math.max(0.1, m.roughness * 0.8);
+            m.metalness = Math.min(1, (m.metalness || 0) + 0.1);
+            m.needsUpdate = true;
+          }
+        });
+      }
+    }
+  });
+}
+
+function fitToBox(obj, targetSize) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const scale = targetSize / maxDim;
+  obj.scale.setScalar(scale);
+  // Re-center
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const center = box2.getCenter(new THREE.Vector3());
+  obj.position.sub(center);
+}
+
+// ── Load models ───────────────────────────────────────────────────────────────
+const loader = new GLTFLoader();
+
+function loadGLB(url, name) {
+  return new Promise((resolve, reject) => {
+    loader.load(url, gltf => resolve(gltf), undefined, reject);
+  });
+}
+
+// Files uploaded by user → served from same origin as blob/data URLs won't work,
+// so we reference their upload paths which the browser can access as relative URLs.
+const modelFiles = [
+  { path: '/mnt/user-data/uploads/acetylcholine.glb', key: 'ach',         label: 'Acetylcholine' },
+  { path: '/mnt/user-data/uploads/1UW6.glb',          key: 'muscarinic',  label: 'Muscarinic Receptor' },
+  { path: '/mnt/user-data/uploads/4DAJ.glb',          key: 'nicotinic',   label: 'Nicotinic Receptor'  },
+];
+
+// Positions for the three molecules
+const POSITIONS = {
+  muscarinic: new THREE.Vector3(-7.5, 0, 0),
+  nicotinic:  new THREE.Vector3( 7.5, 0, 0),
+  ach:        new THREE.Vector3(  0, 3, 0),
+};
+
+const TINTS = {
+  ach:        0x00e5ff,
+  muscarinic: 0xa855f7,
+  nicotinic:  0xf97316,
+};
+
+const SIZES = {
+  ach:        2.2,
+  muscarinic: 5.5,
+  nicotinic:  5.5,
+};
+
+setProgress(5, 'Loading molecular models…');
+
+let loaded = 0;
+for (const m of modelFiles) {
+  try {
+    const gltf = await loadGLB(m.path, m.key);
+    const g = new THREE.Group();
+    g.add(gltf.scene);
+    fitToBox(g, SIZES[m.key]);
+    g.position.copy(POSITIONS[m.key]);
+    tintModel(g, TINTS[m.key], m.key === 'ach' ? 0.25 : 0.1);
+    scene.add(g);
+    groups[m.key] = g;
+    loaded++;
+    setProgress(5 + loaded * 30, `Loaded ${m.label}…`);
+  } catch (e) {
+    console.warn(`Could not load ${m.label}:`, e);
+    // Fallback geometry if model fails
+    const geo = m.key === 'ach'
+      ? new THREE.IcosahedronGeometry(1, 2)
+      : new THREE.TorusKnotGeometry(1.5, 0.4, 120, 20);
+    const mat = new THREE.MeshStandardMaterial({
+      color: TINTS[m.key],
+      emissive: new THREE.Color(TINTS[m.key]),
+      emissiveIntensity: 0.2,
+      roughness: 0.3,
+      metalness: 0.7,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    const g = new THREE.Group();
+    g.add(mesh);
+    g.position.copy(POSITIONS[m.key]);
+    scene.add(g);
+    groups[m.key] = g;
+    loaded++;
+    setProgress(5 + loaded * 30, `Fallback geometry for ${m.label}`);
+  }
+}
+
+setProgress(95, 'Building scene…');
+
+// ── Binding site indicators ───────────────────────────────────────────────────
+function createBindingSite(position, color) {
+  const geo = new THREE.RingGeometry(1.2, 1.6, 64);
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.position.copy(position);
+  ring.position.y += 1;
+  ring.rotation.x = -Math.PI / 2;
+  scene.add(ring);
+
+  // Outer pulse ring
+  const geo2 = new THREE.RingGeometry(1.8, 2.0, 64);
+  const mat2 = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.15 });
+  const ring2 = new THREE.Mesh(geo2, mat2);
+  ring2.position.copy(position);
+  ring2.position.y += 1;
+  ring2.rotation.x = -Math.PI / 2;
+  scene.add(ring2);
+
+  return { ring, ring2, mat, mat2 };
+}
+
+const mSite = createBindingSite(POSITIONS.muscarinic, 0xa855f7);
+const nSite = createBindingSite(POSITIONS.nicotinic, 0xf97316);
+
+// ── Connection line (dotted) ──────────────────────────────────────────────────
+function createDashedLine(from, to, color) {
+  const points = [from.clone(), to.clone()];
+  const geo = new THREE.BufferGeometry().setFromPoints(points);
+  const mat = new THREE.LineDashedMaterial({ color, dashSize: 0.4, gapSize: 0.3, opacity: 0.4, transparent: true });
+  const line = new THREE.Line(geo, mat);
+  line.computeLineDistances();
+  scene.add(line);
+  return line;
+}
+
+const lineM = createDashedLine(POSITIONS.ach, POSITIONS.muscarinic, 0xa855f7);
+const lineN = createDashedLine(POSITIONS.ach, POSITIONS.nicotinic, 0xf97316);
+
+// Labels — use sprite textures
+function makeTextSprite(text, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 128);
+  ctx.font = 'bold 42px "Space Mono", monospace';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.fillText(text, 256, 70);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(4, 1, 1);
+  return sprite;
+}
+
+const labelACh = makeTextSprite('Acetylcholine (ACh)', '#00e5ff');
+labelACh.position.set(0, 5.5, 0);
+scene.add(labelACh);
+
+const labelM = makeTextSprite('Muscarinic Receptor', '#a855f7');
+labelM.position.set(-7.5, 5, 0);
+scene.add(labelM);
+
+const labelN = makeTextSprite('Nicotinic Receptor', '#f97316');
+labelN.position.set(7.5, 5, 0);
+scene.add(labelN);
+
+// ── ACh animation state ───────────────────────────────────────────────────────
+let achAnim = null; // { target: 'muscarinic'|'nicotinic', t: 0, dir: 1, origin, dest }
+const achOrigin = POSITIONS.ach.clone();
+
+function triggerAchBinding(target) {
+  if (!groups.ach) return;
+  const dest = POSITIONS[target].clone();
+  dest.y += 1.5;
+  achAnim = { target, t: 0, dir: 1, origin: achOrigin.clone(), dest };
+  const ind = document.getElementById('binding-indicator');
+  const lbl = document.getElementById('binding-label-text');
+  lbl.textContent = `ACh → ${target === 'muscarinic' ? 'Muscarinic' : 'Nicotinic'} Binding`;
+  lbl.className = `binding-label ${target}`;
+  ind.classList.add('visible');
+  setTimeout(() => ind.classList.remove('visible'), 3000);
+}
+
+// ── Auto-rotate state ─────────────────────────────────────────────────────────
+let autoRotate = false;
+
+// ── Camera focus ──────────────────────────────────────────────────────────────
+function focusOn(pos, dist = 12) {
+  const target = pos.clone();
+  const start = camera.position.clone();
+  const startTarget = controls.target.clone();
+  const endCam = pos.clone().add(new THREE.Vector3(0, 3, dist));
+  let t = 0;
+  const interval = setInterval(() => {
+    t = Math.min(1, t + 0.03);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    camera.position.lerpVectors(start, endCam, ease);
+    controls.target.lerpVectors(startTarget, target, ease);
+    if (t >= 1) clearInterval(interval);
+  }, 16);
+}
+
+function resetView() {
+  focusOn(new THREE.Vector3(0, 0, 0), 18);
+}
+
+// ── Controls ──────────────────────────────────────────────────────────────────
+document.getElementById('btn-reset').addEventListener('click', resetView);
+document.getElementById('btn-ach').addEventListener('click', () => {
+  // Alternate between M and N
+  const t = Math.random() > 0.5 ? 'muscarinic' : 'nicotinic';
+  triggerAchBinding(t);
+});
+document.getElementById('btn-muscarinic').addEventListener('click', () => {
+  focusOn(POSITIONS.muscarinic, 12);
+  triggerAchBinding('muscarinic');
+  document.getElementById('btn-muscarinic').classList.add('active-m');
+  setTimeout(() => document.getElementById('btn-muscarinic').classList.remove('active-m'), 1500);
+});
+document.getElementById('btn-nicotinic').addEventListener('click', () => {
+  focusOn(POSITIONS.nicotinic, 12);
+  triggerAchBinding('nicotinic');
+  document.getElementById('btn-nicotinic').classList.add('active-n');
+  setTimeout(() => document.getElementById('btn-nicotinic').classList.remove('active-n'), 1500);
+});
+document.getElementById('btn-auto').addEventListener('click', () => {
+  autoRotate = !autoRotate;
+  const btn = document.getElementById('btn-auto');
+  btn.classList.toggle('active-ach', autoRotate);
+  btn.textContent = autoRotate ? 'Auto: ON' : 'Auto Rotate';
+  controls.autoRotate = autoRotate;
+  controls.autoRotateSpeed = 0.6;
+});
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = W() / H();
+  camera.updateProjectionMatrix();
+  renderer.setSize(W(), H());
+});
+
+// ── Animation loop ────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+}
+
+setProgress(100, 'Ready');
+setTimeout(hideLoader, 400);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Gentle idle float for ACh
+  if (groups.ach && !achAnim) {
+    groups.ach.position.y = achOrigin.y + Math.sin(t * 1.2) * 0.3;
+    groups.ach.rotation.y = t * 0.4;
+    achLight.position.copy(groups.ach.position);
+    achLight.intensity = 2 + Math.sin(t * 2) * 0.5;
+  }
+
+  // Gentle rotation of receptors
+  if (groups.muscarinic) groups.muscarinic.rotation.y = t * 0.12;
+  if (groups.nicotinic)  groups.nicotinic.rotation.y  = -t * 0.12;
+
+  // Pulse binding sites
+  const pulse = (Math.sin(t * 2.5) + 1) / 2;
+  mSite.mat.opacity  = 0.2 + pulse * 0.3;
+  mSite.mat2.opacity = 0.05 + pulse * 0.15;
+  nSite.mat.opacity  = 0.2 + pulse * 0.3;
+  nSite.mat2.opacity = 0.05 + pulse * 0.15;
+  mSite.ring.scale.setScalar(1 + pulse * 0.08);
+  nSite.ring.scale.setScalar(1 + pulse * 0.08);
+
+  // Line pulse
+  lineM.material.opacity = 0.2 + pulse * 0.35;
+  lineN.material.opacity = 0.2 + pulse * 0.35;
+
+  // ACh binding animation
+  if (achAnim && groups.ach) {
+    achAnim.t += 0.012 * achAnim.dir;
+    if (achAnim.t >= 1) {
+      achAnim.t = 1;
+      achAnim.dir = -1; // bounce back
+    }
+    if (achAnim.t <= 0) {
+      achAnim = null;
+      groups.ach.position.copy(achOrigin);
+    } else {
+      const ease = easeInOutCubic(achAnim.t);
+      groups.ach.position.lerpVectors(achAnim.origin, achAnim.dest, ease);
+      groups.ach.rotation.y = t * 2;
+      achLight.position.copy(groups.ach.position);
+      achLight.intensity = 4 + ease * 8;
+    }
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// Auto-trigger binding every 8 seconds for demo
+let autoBindTimer = 0;
+setInterval(() => {
+  autoBindTimer++;
+  const target = autoBindTimer % 2 === 0 ? 'muscarinic' : 'nicotinic';
+  triggerAchBinding(target);
+}, 8000);
+</script>
+</body>
+</html>
